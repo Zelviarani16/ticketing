@@ -12,6 +12,7 @@ class TicketModel {
   final DateTime updatedAt;
   final List<TicketComment> comments;
   final List<String> attachments;
+  final List<TicketHistory> history;
 
   TicketModel({
     required this.id,
@@ -27,6 +28,7 @@ class TicketModel {
     this.comments = const [],
     this.attachments = const [],
     this.assigneeName,
+    this.history = const [],
   });
 
   factory TicketModel.fromJson(Map<String, dynamic> json) {
@@ -49,6 +51,11 @@ class TicketModel {
           [],
       attachments: List<String>.from(json['attachments'] ?? []),
       assigneeName: assignee?['name'],
+      history:
+          (json['history'] as List?)
+              ?.map((e) => TicketHistory.fromJson(e))
+              .toList() ??
+          [],
     );
   }
 } // ← tutup TicketModel
@@ -80,18 +87,51 @@ class TicketComment {
   }
 } // ← tutup TicketComment
 
+/// Model untuk tracking history perubahan status tiket
+class TicketHistory {
+  final String id;
+  final String? fromStatus;
+  final String toStatus;
+  final String changedByName;
+  final String changedByRole;
+  final String? notes;
+  final DateTime createdAt;
+
+  TicketHistory({
+    required this.id,
+    this.fromStatus,
+    required this.toStatus,
+    required this.changedByName,
+    required this.changedByRole,
+    this.notes,
+    required this.createdAt,
+  });
+
+  factory TicketHistory.fromJson(Map<String, dynamic> json) {
+    final changedBy = json['changed_by'] as Map<String, dynamic>?;
+    return TicketHistory(
+      id: json['id']?.toString() ?? '',
+      fromStatus: json['from_status'],
+      toStatus: json['to_status'] ?? '',
+      changedByName: changedBy?['name'] ?? 'System',
+      changedByRole: changedBy?['role'] ?? 'system',
+      notes: json['notes'],
+      createdAt: DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now(),
+    );
+  }
+} // ← tutup TicketHistory
+
 class TicketStatsModel {
+  // 3 statuses: open, in_progress, closed
   final int total;
   final int open;
   final int inProgress;
-  final int resolved;
   final int closed;
 
   TicketStatsModel({
     required this.total,
     required this.open,
     required this.inProgress,
-    required this.resolved,
     required this.closed,
   });
 } // ← tutup TicketStatsModel

@@ -102,7 +102,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
         height: double.infinity,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF4F7EFF), Color(0xFF7C5CFC)],
+            colors: [Color(0xFF8B6914), Color(0xFFCD853F), Color(0xFFD2691E)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -127,10 +127,10 @@ class _SplashPageState extends ConsumerState<SplashPage>
                               width: 100,
                               height: 100,
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.15),
+                                color: Colors.white.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(28),
                                 border: Border.all(
-                                  color: Colors.white.withOpacity(0.3),
+                                  color: Colors.white.withValues(alpha: 0.3),
                                   width: 1.5,
                                 ),
                               ),
@@ -178,7 +178,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
                                   'Sistem Pelaporan & Penyelesaian\nMasalah IT',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: Colors.white.withOpacity(0.75),
+                                    color: Colors.white.withValues(alpha: 0.75),
                                     fontSize: 14,
                                     height: 1.5,
                                   ),
@@ -207,7 +207,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
                           width: 28,
                           height: 28,
                           child: CircularProgressIndicator(
-                            color: Colors.white.withOpacity(0.7),
+                            color: Colors.white.withValues(alpha: 0.7),
                             strokeWidth: 2.5,
                           ),
                         ),
@@ -215,17 +215,8 @@ class _SplashPageState extends ConsumerState<SplashPage>
                         Text(
                           'Versi 1.0.0',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.5),
+                            color: Colors.white.withValues(alpha: 0.5),
                             fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'DIV Teknik Informatika\nUniversitas Airlangga',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.4),
-                            fontSize: 11,
                           ),
                         ),
                       ],

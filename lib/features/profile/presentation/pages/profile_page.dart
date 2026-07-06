@@ -1,161 +1,79 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ticketing_434241018_zelvia_b2_uts/core/theme/app_theme.dart';
+import 'package:ticketing_434241018_zelvia_b2_uts/features/settings/presentation/pages/settings_page.dart';
 import 'package:ticketing_434241018_zelvia_b2_uts/features/auth/presentation/providers/auth_provider.dart';
-import 'package:ticketing_434241018_zelvia_b2_uts/features/auth/presentation/pages/login_page.dart';
- 
+
+// ============================================================
+// PROFILE PAGE - Data Akun Saya Saja
+// ============================================================
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
- 
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
     final user = authState.user;
-    final initial = user?.name.isNotEmpty == true
-        ? user!.name.substring(0, 1).toUpperCase()
-        : 'U';
+    final initial = user?.name.isNotEmpty == true ? user!.name.substring(0, 1).toUpperCase() : 'U';
     final isDark = Theme.of(context).brightness == Brightness.dark;
- 
+
+    final bgColor = isDark ? AppTheme.darkBg : AppTheme.bgOffWhite;
+    final cardBg = isDark ? AppTheme.darkSurface : AppTheme.surface;
+    final borderColor = isDark ? AppTheme.darkBorder : AppTheme.borderLight;
+    final textPrimary = isDark ? AppTheme.darkText : AppTheme.textPrimary;
+    final textMuted = isDark ? AppTheme.darkTextMuted : AppTheme.textMuted;
+
     return Scaffold(
-      // AppBar dengan tombol back
+      backgroundColor: bgColor,
       appBar: AppBar(
-        title: const Text(
-          'Profile',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: const Color(0xFF4F7EFF),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        // Tombol back otomatis muncul kalau ada Navigator
-        // Jika dibuka dari BottomNav, tidak ada back button (normal)
+        backgroundColor: isDark ? AppTheme.darkSurface : AppTheme.primary,
+        title: const Text('Profile', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18, color: Colors.white)),
+        leading: IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings, color: Colors.white),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Header
+            // Header Avatar
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF4F7EFF), Color(0xFF7C5CFC)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
+              color: isDark ? AppTheme.darkSurface : AppTheme.primary,
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
               child: Column(
                 children: [
                   Container(
-                    width: 84,
-                    height: 84,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.22),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: Colors.white.withOpacity(0.45), width: 2.5),
-                    ),
-                    child: Center(
-                      child: Text(
-                        initial,
-                        style: const TextStyle(
-                          fontSize: 34,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
+                    width: 80, height: 80,
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
+                    child: Center(child: Text(initial, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w600, color: Colors.white))),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    user?.name ?? '-',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  const SizedBox(height: 14),
+                  Text(user?.name ?? '-', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      _roleLabel(user?.role ?? ''),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
+                    child: Text(_roleLabel(user?.role ?? ''), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500))),
                 ],
               ),
             ),
- 
-            const SizedBox(height: 24),
- 
+            const SizedBox(height: 20),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _InfoTile(
-                    icon: Icons.person_rounded,
-                    label: 'Nama Lengkap',
-                    value: user?.name ?? '-',
-                    color: const Color(0xFF4F7EFF),
-                    isDark: isDark,
-                  ),
-                  const SizedBox(height: 10),
-                  _InfoTile(
-                    icon: Icons.email_rounded,
-                    label: 'Email',
-                    value: user?.email ?? '-',
-                    color: const Color(0xFF7C5CFC),
-                    isDark: isDark,
-                  ),
-                  const SizedBox(height: 10),
-                  _InfoTile(
-                    icon: Icons.badge_rounded,
-                    label: 'Role',
-                    value: _roleLabel(user?.role ?? ''),
-                    color: const Color(0xFF10B981),
-                    isDark: isDark,
-                  ),
-                  const SizedBox(height: 24),
- 
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        await ref.read(authProvider.notifier).logout();
-                        if (context.mounted) {
-                          Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) => const LoginPage()),
-                            (_) => false,
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.logout_rounded, size: 18),
-                      label: const Text(
-                        'Keluar',
-                        style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w600),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFF4D6D),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-                  ),
+                  Text('Informasi Akun', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: textPrimary)),
+                  const SizedBox(height: 12),
+                  _InfoRow(icon: Icons.person_outline, label: 'Nama lengkap', value: user?.name ?? '-', bg: cardBg, borderColor: borderColor, textPrimary: textPrimary, textMuted: textMuted),
+                  const SizedBox(height: 12),
+                  _InfoRow(icon: Icons.email_outlined, label: 'Email', value: user?.email ?? '-', bg: cardBg, borderColor: borderColor, textPrimary: textPrimary, textMuted: textMuted),
+                  const SizedBox(height: 12),
+                  _InfoRow(icon: Icons.badge_outlined, label: 'Role', value: _roleLabel(user?.role ?? ''), bg: cardBg, borderColor: borderColor, textPrimary: textPrimary, textMuted: textMuted),
                   const SizedBox(height: 32),
                 ],
               ),
@@ -165,76 +83,45 @@ class ProfilePage extends ConsumerWidget {
       ),
     );
   }
- 
+
   String _roleLabel(String role) {
     switch (role) {
-      case 'admin': return 'Admin';
+      case 'admin': return 'Administrator';
       case 'helpdesk': return 'Helpdesk';
-      default: return 'User';
+      default: return 'Pengguna';
     }
   }
 }
- 
-class _InfoTile extends StatelessWidget {
+
+class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  final Color color;
-  final bool isDark;
-  const _InfoTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.isDark,
-  });
- 
+  final Color bg;
+  final Color borderColor;
+  final Color textPrimary;
+  final Color textMuted;
+
+  const _InfoRow({required this.icon, required this.label, required this.value, required this.bg, required this.borderColor, required this.textPrimary, required this.textMuted});
+
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A1D2E) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.15 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: borderColor, width: 0.5)),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: color, size: 18),
-          ),
+          Icon(icon, color: textMuted, size: 22),
           const SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: isDark ? Colors.white38 : Colors.grey.shade500,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : const Color(0xFF1A1D3B),
-                ),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: textMuted)),
+                const SizedBox(height: 4),
+                Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: textPrimary)),
+              ],
+            ),
           ),
         ],
       ),

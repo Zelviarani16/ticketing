@@ -32,8 +32,7 @@ class TicketHistoryPage extends ConsumerWidget {
         error: (e, _) => CustomErrorWidget(message: e.toString()),
         data: (tickets) {
           final history = tickets
-              .where((t) =>
-                  t.status == 'resolved' || t.status == 'closed')
+              .where((t) => t.status == 'closed')
               .toList();
  
           if (history.isEmpty) {
@@ -44,13 +43,13 @@ class TicketHistoryPage extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withOpacity(0.08),
+                      color: const Color(0xFF10B981).withValues(alpha: 0.08),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.history_rounded,
                       size: 44,
-                      color: const Color(0xFF10B981).withOpacity(0.5),
+                      color: const Color(0xFF10B981).withValues(alpha: 0.5),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -99,7 +98,7 @@ class TicketHistoryPage extends ConsumerWidget {
                       ? null
                       : [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
+                            color: Colors.black.withValues(alpha: 0.04),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -123,13 +122,13 @@ class TicketHistoryPage extends ConsumerWidget {
                           height: 42,
                           decoration: BoxDecoration(
                             color: statusColor
-                                .withOpacity(isDark ? 0.15 : 0.1),
+                                .withValues(alpha: isDark ? 0.15 : 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Icon(
-                            ticket.status == 'resolved'
-                                ? Icons.check_circle_rounded
-                                : Icons.cancel_rounded,
+                            ticket.status == 'open'
+                                ? Icons.hourglass_empty_rounded
+                                : Icons.check_circle_rounded,
                             color: statusColor,
                             size: 22,
                           ),
@@ -173,7 +172,7 @@ class TicketHistoryPage extends ConsumerWidget {
                                   horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: statusColor
-                                    .withOpacity(isDark ? 0.15 : 0.1),
+                                    .withValues(alpha: isDark ? 0.15 : 0.1),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(

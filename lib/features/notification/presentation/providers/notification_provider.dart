@@ -1,119 +1,156 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ticketing_434241018_zelvia_b2_uts/core/constants/app_constants.dart';
+import 'package:ticketing_434241018_zelvia_b2_uts/features/notification/data/models/notification_model.dart';
+import 'package:ticketing_434241018_zelvia_b2_uts/features/notification/data/services/notification_service.dart';
+import 'package:ticketing_434241018_zelvia_b2_uts/features/auth/presentation/providers/auth_provider.dart';
 
-class NotificationModel {
-  final String id;
-  final String title;
-  final String message;
-  final String ticketId;
-  final DateTime createdAt;
-  final bool isRead;
-
-  const NotificationModel({
-    required this.id,
-    required this.title,
-    required this.message,
-    required this.ticketId,
-    required this.createdAt,
-    this.isRead = false,
-  });
-
-  factory NotificationModel.fromJson(Map<String, dynamic> json) {
-    return NotificationModel(
-      id: json['id']?.toString() ?? '',
-      title: json['title']?.toString() ?? '',
-      message: json['message']?.toString() ?? '',
-      ticketId: json['ticket_id']?.toString() ?? '',
-      createdAt: DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now(),
-      isRead: json['is_read'] ?? false,
-    );
-  }
-
-  NotificationModel copyWith({bool? isRead}) {
-    return NotificationModel(
-      id: id, title: title, message: message,
-      ticketId: ticketId, createdAt: createdAt,
-      isRead: isRead ?? this.isRead,
-    );
-  }
-}
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  return NotificationService();
+});
 
 class NotificationNotifier extends StateNotifier<List<NotificationModel>> {
-  final Dio _dio = Dio(BaseOptions(
-    baseUrl: AppConstants.baseUrl,
-    headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-  ));
+  final NotificationService _service;
+  final String _userId;
+  final String _role;
+  final String _token;
+  DateTime? _lastRefresh;
+  bool _isRefreshing = false;
 
-  NotificationNotifier() : super([]) {
-    loadNotifications();
+  NotificationNotifier(this._service, this._userId, this._role, this._token) : super([]) {
+    _loadNotifications();
   }
 
-  Future<String?> _getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('auth_token');
-  }
+  // Track optimistic updates
+  final Set<String> _pendingMarkAsRead = {};
 
-  Future<void> loadNotifications() async {
+  Future<void> _loadNotifications() async {
+    if (_isRefreshing) return;
+    _isRefreshing = true;
+
+    // Clear state for trigger rebuild
+    state = [];
+
+    List<NotificationModel> allNotifs = [];
+
     try {
-      final token = await _getToken();
-      if (token == null) return;
-      final response = await _dio.get('/notifications',
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
-      );
-      final List data = response.data['notifications'];
-      state = data.map((e) => NotificationModel.fromJson(e)).toList();
+      if (_role == 'user') {
+        // USER: Notifikasi untuk user ini saja
+        final userNotifs = await _service.getNotifications(_userId, _token);
+        allNotifs.addAll(userNotifs);
+
+      } else if (_role == 'helpdesk') {
+        // HELPDESK: Hanya notifikasi spesifik untuk helpdesk ini
+        // - Assignment ke dia (user_id = helpdesk_id)
+        // - Comment di tiket yang dia handle
+        final helpdeskNotifs = await _service.getNotifications(_userId, _token);
+        allNotifs.addAll(helpdeskNotifs);
+
+      } else if (_role == 'admin') {
+        // ADMIN: Semua notifikasi role=admin
+        final adminNotifs = await _service.getNotificationsByRole('admin', _token);
+        allNotifs.addAll(adminNotifs);
+      }
     } catch (_) {}
+
+    // Deduplicate berdasarkan ID
+    final uniqueMap = <String, NotificationModel>{};
+    for (final n in allNotifs) {
+      if (!uniqueMap.containsKey(n.id)) {
+        uniqueMap[n.id] = n;
+      } else {
+        final existing = uniqueMap[n.id]!;
+        if (n.createdAt.isAfter(existing.createdAt)) {
+          uniqueMap[n.id] = n;
+        }
+      }
+    }
+
+    final uniqueList = uniqueMap.values.toList();
+    uniqueList.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    // Apply pending optimistic updates
+    for (final pendingId in _pendingMarkAsRead) {
+      final idx = uniqueList.indexWhere((n) => n.id == pendingId);
+      if (idx != -1 && !uniqueList[idx].isRead) {
+        uniqueList[idx] = uniqueList[idx].copyWith(isRead: true);
+      }
+    }
+
+    state = uniqueList;
+    _lastRefresh = DateTime.now();
+    _isRefreshing = false;
   }
 
+  Future<void> refresh() async {
+    if (_lastRefresh != null &&
+        DateTime.now().difference(_lastRefresh!).inMilliseconds < 500) {
+      return;
+    }
+    await _loadNotifications();
+  }
+
+  // MARK AS READ - Single notification
   Future<void> markAsRead(String id) async {
-    try {
-      final token = await _getToken();
-      if (token == null) return;
-      await _dio.patch('/notifications/$id',
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
-      );
-      state = [
-        for (final n in state)
-          if (n.id == id) n.copyWith(isRead: true) else n,
-      ];
-    } catch (_) {}
-  }
+    final oldState = state;
 
-  Future<void> markAllAsRead() async {
-    try {
-      final token = await _getToken();
-      if (token == null) return;
-      await _dio.patch('/notifications/read-all',
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
-      );
-      state = [for (final n in state) n.copyWith(isRead: true)];
-    } catch (_) {}
-  }
+    // Optimistic update - langsung update UI
+    state = state.map((n) {
+      if (n.id == id && !n.isRead) {
+        return n.copyWith(isRead: true);
+      }
+      return n;
+    }).toList();
 
-  Future<void> remove(String id) async {
+    _pendingMarkAsRead.add(id);
+
     try {
-      final token = await _getToken();
-      if (token == null) return;
-      await _dio.delete('/notifications/$id',
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
-      );
-      state = state.where((n) => n.id != id).toList();
+      await _service.markAsRead(id, _token);
+      _pendingMarkAsRead.remove(id);
     } catch (_) {
-      // Jika terjadi error dari API, tetap hapus dari state lokal (optimistic update)
-      // atau biarkan tergantung kebutuhan. Kita hapus saja dari UI.
-      state = state.where((n) => n.id != id).toList();
+      _pendingMarkAsRead.remove(id);
+      state = oldState;
     }
   }
 
-  int get unreadCount => state.where((n) => !n.isRead).length;
+  // MARK ALL AS READ
+  Future<void> markAllAsRead() async {
+    final unreadIds = state.where((n) => !n.isRead).map((n) => n.id).toSet();
+
+    // Optimistic update
+    state = state.map((n) => n.copyWith(isRead: true)).toList();
+
+    _pendingMarkAsRead.addAll(unreadIds);
+
+    try {
+      await _service.markAllAsRead(_token);
+      _pendingMarkAsRead.removeAll(unreadIds);
+    } catch (_) {
+      _pendingMarkAsRead.removeAll(unreadIds);
+      await _loadNotifications();
+    }
+  }
+
+  // REMOVE notification
+  Future<void> remove(String id) async {
+    final oldState = state;
+    state = state.where((n) => n.id != id).toList();
+
+    try {
+      await _service.deleteNotification(id, _token);
+    } catch (_) {
+      state = oldState;
+    }
+  }
 }
 
 final notificationProvider =
-    StateNotifierProvider<NotificationNotifier, List<NotificationModel>>(
-  (ref) => NotificationNotifier(),
-);
+    StateNotifierProvider<NotificationNotifier, List<NotificationModel>>((ref) {
+  final service = ref.watch(notificationServiceProvider);
+  final auth = ref.watch(authProvider);
+  final userId = auth.user?.id.toString() ?? '';
+  final role = auth.user?.role ?? '';
+  final token = auth.token ?? '';
+  return NotificationNotifier(service, userId, role, token);
+});
 
 final unreadNotifCountProvider = Provider<int>((ref) {
   final notifs = ref.watch(notificationProvider);

@@ -60,10 +60,10 @@ class StatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppTheme.getStatusColor(status).withOpacity(0.15),
+        color: AppTheme.getStatusColor(status).withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: AppTheme.getStatusColor(status).withOpacity(0.5),
+          color: AppTheme.getStatusColor(status).withValues(alpha: 0.5),
         ),
       ),
       child: Text(
@@ -88,7 +88,7 @@ class PriorityBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppTheme.getPriorityColor(priority).withOpacity(0.15),
+        color: AppTheme.getPriorityColor(priority).withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(

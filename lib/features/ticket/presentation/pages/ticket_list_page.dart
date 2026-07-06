@@ -6,61 +6,78 @@ import 'package:ticketing_434241018_zelvia_b2_uts/features/ticket/presentation/p
 import 'package:ticketing_434241018_zelvia_b2_uts/features/ticket/presentation/pages/ticket_detail_page.dart';
 import 'package:ticketing_434241018_zelvia_b2_uts/features/ticket/presentation/pages/create_ticket_page.dart';
 import 'package:ticketing_434241018_zelvia_b2_uts/core/theme/app_theme.dart';
- 
+
+// ============================================================
+// TICKET LIST PAGE - Flat Divider Style with Dark Mode
+// ============================================================
 class TicketListPage extends ConsumerStatefulWidget {
   final String? filterStatus;
   const TicketListPage({super.key, this.filterStatus});
- 
+
   @override
   ConsumerState<TicketListPage> createState() => _TicketListPageState();
 }
- 
+
 class _TicketListPageState extends ConsumerState<TicketListPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
-  final List<String?> _tabs = [null, 'open', 'in_progress', 'resolved'];
+  final List<String?> _tabs = [null, 'open', 'in_progress', 'closed'];
   final List<String> _tabLabels = ['Semua', 'Open', 'Proses', 'Selesai'];
- 
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: _tabs.length, vsync: this);
+    WidgetsBinding.instance.addObserver(this);
   }
- 
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tabController.dispose();
     super.dispose();
   }
- 
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Auto-refresh when app comes back to foreground (user returns to this page)
+    if (state == AppLifecycleState.resumed) {
+      ref.read(ticketNotifierProvider.notifier).refresh();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ticketState = ref.watch(ticketNotifierProvider);
     final role = ref.watch(authProvider).user?.role ?? 'user';
     final isAdminOrHelpdesk = role == 'admin' || role == 'helpdesk';
     final isDark = Theme.of(context).brightness == Brightness.dark;
- 
+
     return Scaffold(
+      backgroundColor: isDark ? AppTheme.darkBg : AppTheme.bgOffWhite,
       appBar: AppBar(
+        backgroundColor: isDark ? AppTheme.darkSurface : AppTheme.primary,
         title: Text(
-          isAdminOrHelpdesk ? 'Semua Tiket' : 'Tiket Saya',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          isAdminOrHelpdesk ? 'Semua tiket' : 'Tiket saya',
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18, color: Colors.white),
+        ),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, size: 22),
-            onPressed: () =>
-                ref.read(ticketNotifierProvider.notifier).refresh(),
+            icon: const Icon(Icons.refresh, color: Colors.white),
+            onPressed: () => ref.read(ticketNotifierProvider.notifier).refresh(),
           ),
         ],
         bottom: TabBar(
           controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          labelStyle: const TextStyle(
-              fontWeight: FontWeight.bold, fontSize: 13),
-          unselectedLabelStyle: const TextStyle(fontSize: 13),
-          indicatorWeight: 3,
+          isScrollable: false,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
+          indicatorWeight: 2,
           tabs: _tabLabels.map((l) => Tab(text: l)).toList(),
         ),
       ),
@@ -71,74 +88,33 @@ class _TicketListPageState extends ConsumerState<TicketListPage>
             loading: () => const LoadingWidget(),
             error: (e, _) => CustomErrorWidget(
               message: e.toString(),
-              onRetry: () =>
-                  ref.read(ticketNotifierProvider.notifier).refresh(),
+              onRetry: () => ref.read(ticketNotifierProvider.notifier).refresh(),
             ),
             data: (tickets) {
               final filtered = status == null
                   ? tickets
                   : tickets.where((t) => t.status == status).toList();
- 
+
               if (filtered.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF4F7EFF).withOpacity(0.08),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.inbox_rounded,
-                          size: 44,
-                          color: const Color(0xFF4F7EFF).withOpacity(0.5),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Tidak ada tiket',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                          color: isDark
-                              ? const Color(0xFFE2E8F0)
-                              : const Color(0xFF1A1D3B),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Belum ada tiket di kategori ini',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: isDark
-                              ? const Color(0xFF64748B)
-                              : Colors.grey.shade500,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
+                return _EmptyState(isDark: isDark);
               }
- 
+
               return RefreshIndicator(
-                color: const Color(0xFF4F7EFF),
+                color: AppTheme.primary,
                 onRefresh: () async =>
                     ref.read(ticketNotifierProvider.notifier).refresh(),
                 child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 80),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final ticket = filtered[index];
-                    return _TicketCard(
+                    return _TicketListItem(
                       ticket: ticket,
                       isDark: isDark,
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) =>
-                              TicketDetailPage(ticketId: ticket.id),
+                          builder: (_) => TicketDetailPage(ticketId: ticket.id),
                         ),
                       ).then((_) {
                         ref.read(ticketNotifierProvider.notifier).refresh();
@@ -151,165 +127,178 @@ class _TicketListPageState extends ConsumerState<TicketListPage>
           );
         }).toList(),
       ),
-      floatingActionButton: !isAdminOrHelpdesk
-          ? FloatingActionButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const CreateTicketPage()),
-              ).then((_) =>
-                  ref.read(ticketNotifierProvider.notifier).refresh()),
-              backgroundColor: const Color(0xFF4F7EFF),
-              child: const Icon(Icons.add_rounded),
-            )
-          : null,
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const CreateTicketPage()),
+        ).then((_) => ref.read(ticketNotifierProvider.notifier).refresh()),
+        backgroundColor: AppTheme.primary,
+        elevation: 2,
+        child: const Icon(Icons.add, color: Colors.white),
+      ),
     );
   }
 }
- 
-class _TicketCard extends StatelessWidget {
+
+// ============================================================
+// TICKET LIST ITEM - Flat divider style
+// ============================================================
+class _TicketListItem extends StatelessWidget {
   final dynamic ticket;
   final bool isDark;
   final VoidCallback onTap;
-  const _TicketCard({required this.ticket, required this.isDark, required this.onTap});
- 
+
+  const _TicketListItem({
+    required this.ticket,
+    required this.isDark,
+    required this.onTap,
+  });
+
   @override
   Widget build(BuildContext context) {
-    final statusColor = AppTheme.getStatusColor(ticket.status);
-    final priorityColor = AppTheme.getPriorityColor(ticket.priority);
- 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C1F2E) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: isDark
-            ? Border.all(color: const Color(0xFF2E3147), width: 0.5)
-            : null,
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
+    final cardBg = isDark ? AppTheme.darkSurface : AppTheme.surface;
+    final dividerColor = isDark ? AppTheme.darkBorder : AppTheme.borderLight;
+    final textPrimary = isDark ? AppTheme.darkText : AppTheme.textPrimary;
+    final textMuted = isDark ? AppTheme.darkTextMuted : AppTheme.textMuted;
+
+    return Column(
+      children: [
+        InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            color: cardBg,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      ticket.category,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textMuted),
+                    ),
+                    const Spacer(),
+                    _StatusBadge(status: ticket.status, isDark: isDark),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  ticket.title,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: textPrimary),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  ticket.description,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: textMuted, height: 1.4),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    _PriorityBadge(priority: ticket.priority, isDark: isDark),
+                    const Spacer(),
+                    Text(
+                      '${ticket.createdAt.day}/${ticket.createdAt.month}/${ticket.createdAt.year}',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: textMuted),
+                    ),
+                  ],
                 ),
               ],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF4F7EFF).withOpacity(
-                          isDark ? 0.15 : 0.08),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: Text(
-                      ticket.category,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: Color(0xFF4F7EFF),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(isDark ? 0.15 : 0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      ticket.status.replaceAll('_', ' ').toUpperCase(),
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 9),
-              Text(
-                ticket.title,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: isDark
-                      ? const Color(0xFFE2E8F0)
-                      : const Color(0xFF1A1D3B),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 5),
-              Text(
-                ticket.description,
-                style: TextStyle(
-                  color: isDark
-                      ? const Color(0xFF64748B)
-                      : Colors.grey.shade500,
-                  fontSize: 12,
-                  height: 1.4,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: priorityColor,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    ticket.priority.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: priorityColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    Icons.access_time_rounded,
-                    size: 11,
-                    color: isDark
-                        ? const Color(0xFF64748B)
-                        : Colors.grey.shade400,
-                  ),
-                  const SizedBox(width: 3),
-                  Text(
-                    '${ticket.createdAt.day}/${ticket.createdAt.month}/${ticket.createdAt.year}',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: isDark
-                          ? const Color(0xFF64748B)
-                          : Colors.grey.shade400,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
+        Divider(height: 1, color: dividerColor, indent: 16, endIndent: 16),
+      ],
+    );
+  }
+}
+
+// ============================================================
+// STATUS BADGE
+// ============================================================
+class _StatusBadge extends StatelessWidget {
+  final String status;
+  final bool isDark;
+
+  const _StatusBadge({required this.status, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppTheme.getStatusColor(status);
+    final label = status.replaceAll('_', ' ').toUpperCase();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color.computeLuminance() > 0.5 ? AppTheme.textPrimary : Colors.white,
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// PRIORITY BADGE
+// ============================================================
+class _PriorityBadge extends StatelessWidget {
+  final String priority;
+  final bool isDark;
+
+  const _PriorityBadge({required this.priority, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppTheme.getPriorityColor(priority);
+    final bg = AppTheme.getPriorityBgColor(priority);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(5)),
+      child: Text(
+        priority.toUpperCase(),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// EMPTY STATE
+// ============================================================
+class _EmptyState extends StatelessWidget {
+  final bool isDark;
+
+  _EmptyState({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.inbox_outlined, size: 56, color: isDark ? AppTheme.darkTextMuted : AppTheme.textMuted),
+          const SizedBox(height: 16),
+          Text(
+            'Tidak ada tiket',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: isDark ? AppTheme.darkText : AppTheme.textPrimary),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Belum ada tiket di kategori ini',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: isDark ? AppTheme.darkTextMuted : AppTheme.textMuted),
+          ),
+        ],
       ),
     );
   }
